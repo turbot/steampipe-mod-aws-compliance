@@ -48,7 +48,6 @@ control "es_domain_encrypted_using_tls_1_2" {
 
   tags = merge(local.conformance_pack_es_common_tags, {
     nist_csf_v2         = "true"
-    rbi_nbfc_cyber_2026 = "true"
   })
 }
 

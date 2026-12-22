@@ -4,6 +4,8 @@ benchmark "rbi_nbfc_cyber_2026_v" {
 
   children = [
     benchmark.rbi_nbfc_cyber_2026_v_92,
+    benchmark.rbi_nbfc_cyber_2026_v_107,
+    benchmark.rbi_nbfc_cyber_2026_v_108,
     benchmark.rbi_nbfc_cyber_2026_v_109,
     benchmark.rbi_nbfc_cyber_2026_v_111,
     benchmark.rbi_nbfc_cyber_2026_v_113,
@@ -33,6 +35,45 @@ benchmark "rbi_nbfc_cyber_2026_v_92" {
 
   tags = merge(local.rbi_nbfc_cyber_2026_common_tags, {
     rbi_nbfc_cyber_2026_item_id = "92"
+  })
+}
+
+benchmark "rbi_nbfc_cyber_2026_v_107" {
+  title       = "107. Availability of Service Delivery Channels"
+  description = "The NBFC shall ensure that information systems and infrastructure are able to support business functions and ensure availability of all service delivery channels."
+
+  children = [
+    control.autoscaling_group_with_lb_use_health_check,
+    control.elastic_beanstalk_enhanced_health_reporting_enabled,
+    control.elb_application_gateway_network_lb_multiple_az_configured,
+    control.elb_classic_lb_cross_zone_load_balancing_enabled,
+    control.elb_classic_lb_multiple_az_configured,
+    control.lambda_function_multiple_az_configured,
+    control.rds_db_instance_multiple_az_enabled,
+    control.vpc_vpn_tunnel_up
+  ]
+
+  tags = merge(local.rbi_nbfc_cyber_2026_common_tags, {
+    rbi_nbfc_cyber_2026_item_id = "107"
+  })
+}
+
+benchmark "rbi_nbfc_cyber_2026_v_108" {
+  title       = "108. Capacity Planning"
+  description = "The NBFC shall proactively assess capacity requirement of IT resources on an annual or more frequent basis. The NBFC shall ensure that IT capacity planning across components, services, system resources, supporting infrastructure is consistent with past trends (peak usage), the current business requirements and projected future needs as per the IT strategy of the NBFC."
+
+  children = [
+    control.autoscaling_group_with_lb_use_health_check,
+    control.dynamodb_table_auto_scaling_enabled,
+    control.ec2_instance_detailed_monitoring_enabled,
+    control.ec2_instance_ebs_optimized,
+    control.elastic_beanstalk_enhanced_health_reporting_enabled,
+    control.lambda_function_concurrent_execution_limit_configured,
+    control.rds_db_instance_and_cluster_enhanced_monitoring_enabled
+  ]
+
+  tags = merge(local.rbi_nbfc_cyber_2026_common_tags, {
+    rbi_nbfc_cyber_2026_item_id = "108"
   })
 }
 
@@ -87,12 +128,35 @@ benchmark "rbi_nbfc_cyber_2026_v_113" {
   description = "Access to information assets shall be allowed only where a valid business need exists."
 
   children = [
+    control.autoscaling_launch_config_public_ip_disabled,
+    control.dms_replication_instance_not_publicly_accessible,
+    control.ebs_snapshot_not_publicly_restorable,
+    control.ec2_instance_not_publicly_accessible,
+    control.emr_cluster_master_nodes_no_public_ip,
+    control.es_domain_in_vpc,
     control.iam_all_policy_no_service_wild_card,
     control.iam_group_user_role_no_inline_policies,
     control.iam_policy_no_star_star,
     control.iam_root_user_no_access_keys,
     control.iam_user_no_inline_attached_policies,
-    control.iam_user_unused_credentials_90
+    control.iam_user_unused_credentials_90,
+    control.lambda_function_restrict_public_access,
+    control.opensearch_domain_in_vpc,
+    control.rds_db_instance_prohibit_public_access,
+    control.rds_db_snapshot_prohibit_public_access,
+    control.redshift_cluster_prohibit_public_access,
+    control.s3_bucket_acls_should_prohibit_user_access,
+    control.s3_bucket_policy_restrict_public_access,
+    control.s3_bucket_restrict_public_read_access,
+    control.s3_bucket_restrict_public_write_access,
+    control.s3_public_access_block_bucket,
+    control.sagemaker_notebook_instance_direct_internet_access_disabled,
+    control.ssm_document_prohibit_public_access,
+    control.vpc_default_security_group_restricts_all_traffic,
+    control.vpc_security_group_restrict_ingress_common_ports_all,
+    control.vpc_security_group_restrict_ingress_ssh_all,
+    control.vpc_security_group_restrict_ingress_tcp_udp_all,
+    control.vpc_subnet_auto_assign_public_ip_disabled
   ]
 
   tags = merge(local.rbi_nbfc_cyber_2026_common_tags, {
@@ -139,9 +203,8 @@ benchmark "rbi_nbfc_cyber_2026_v_118" {
   children = [
     control.cloudfront_distribution_no_deprecated_ssl_protocol,
     control.cloudfront_distribution_use_secure_cipher,
-    control.elb_listener_use_secure_ssl_cipher,
-    control.elb_tls_listener_protocol_version,
-    control.es_domain_encrypted_using_tls_1_2,
+    control.cloudfront_distribution_uses_recommended_tls_security_policy,
+    control.elb_application_network_lb_https_tls_listener_recommended_security_policy,
     control.opensearch_domain_uses_latest_tls_security_policy,
     control.s3_bucket_enforces_ssl
   ]

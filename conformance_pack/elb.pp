@@ -291,7 +291,6 @@ control "elb_listener_use_secure_ssl_cipher" {
 
   tags = merge(local.conformance_pack_elb_common_tags, {
     nist_csf_v2         = "true"
-    rbi_nbfc_cyber_2026 = "true"
   })
 }
 
@@ -350,7 +349,6 @@ control "elb_tls_listener_protocol_version" {
 
    tags = merge(local.conformance_pack_elb_common_tags, {
     nist_csf_v2         = "true"
-    rbi_nbfc_cyber_2026 = "true"
   })
 }
 
@@ -422,7 +420,9 @@ control "elb_application_network_lb_https_tls_listener_recommended_security_poli
   description   = "This control checks whether the HTTPS listener for an Application Load Balancer or the TLS listener for a Network Load Balancer is configured to encrypt data in transit by using a recommended security policy. The control fails if the HTTPS or TLS listener for a load balancer isn't configured to use a recommended security policy."
   query         = query.elb_application_network_lb_https_tls_listener_recommended_security_policy
 
-  tags = local.conformance_pack_elb_common_tags
+  tags = merge(local.conformance_pack_elb_common_tags, {
+    rbi_nbfc_cyber_2026 = "true"
+  })
 }
 
 control "elb_application_network_listener_uses_secure_protocol" {

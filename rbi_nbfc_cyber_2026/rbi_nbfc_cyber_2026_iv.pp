@@ -42,10 +42,16 @@ benchmark "rbi_nbfc_cyber_2026_iv_21_3" {
   description = "Access to information shall be based on well-defined user roles such as system administrator, user manager, and application owner. The NBFC shall avoid dependence on one or few persons for a particular job. There shall be clear delegation of authority for right to upgrade / change user profiles and permissions, and changes to key business parameters (e.g., interest rates), and the same shall also be documented."
 
   children = [
+    control.autoscaling_launch_config_public_ip_disabled,
+    control.dms_replication_instance_not_publicly_accessible,
+    control.ebs_snapshot_not_publicly_restorable,
     control.ec2_instance_iam_profile_attached,
+    control.ec2_instance_not_publicly_accessible,
     control.efs_access_point_enforce_root_directory,
     control.efs_access_point_enforce_user_identity,
     control.emr_cluster_kerberos_enabled,
+    control.emr_cluster_master_nodes_no_public_ip,
+    control.es_domain_in_vpc,
     control.iam_account_password_policy_strong_min_reuse_24,
     control.iam_all_policy_no_service_wild_card,
     control.iam_group_not_empty,
@@ -60,8 +66,25 @@ benchmark "rbi_nbfc_cyber_2026_iv_21_3" {
     control.iam_user_mfa_enabled,
     control.iam_user_no_inline_attached_policies,
     control.iam_user_unused_credentials_90,
+    control.lambda_function_restrict_public_access,
+    control.opensearch_domain_in_vpc,
+    control.rds_db_instance_prohibit_public_access,
+    control.rds_db_snapshot_prohibit_public_access,
+    control.redshift_cluster_prohibit_public_access,
+    control.s3_bucket_acls_should_prohibit_user_access,
+    control.s3_bucket_policy_restrict_public_access,
+    control.s3_bucket_restrict_public_read_access,
+    control.s3_bucket_restrict_public_write_access,
+    control.s3_public_access_block_bucket,
+    control.sagemaker_notebook_instance_direct_internet_access_disabled,
     control.secretsmanager_secret_automatic_rotation_enabled,
-    control.secretsmanager_secret_rotated_as_scheduled
+    control.secretsmanager_secret_rotated_as_scheduled,
+    control.ssm_document_prohibit_public_access,
+    control.vpc_default_security_group_restricts_all_traffic,
+    control.vpc_security_group_restrict_ingress_common_ports_all,
+    control.vpc_security_group_restrict_ingress_ssh_all,
+    control.vpc_security_group_restrict_ingress_tcp_udp_all,
+    control.vpc_subnet_auto_assign_public_ip_disabled
   ]
 
   tags = merge(local.rbi_nbfc_cyber_2026_common_tags, {
