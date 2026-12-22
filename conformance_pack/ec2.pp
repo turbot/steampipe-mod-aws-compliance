@@ -4,6 +4,48 @@ locals {
   })
 }
 
+locals {
+  # Local internal variable with the actions that the attached and inline
+  # policies of the roles in iam_roles allow. IAM wildcards are converted to SQL
+  # patterns, so use it as: 'service:action' like action_pattern.
+  # Deny statements, NotAction, conditions and permissions boundaries are not evaluated.
+  iam_role_allowed_action_sql = <<-EOQ
+    iam_role_statement as (
+      select
+        r.arn,
+        s
+      from
+        aws_iam_role as r
+        cross join jsonb_array_elements_text(r.attached_policy_arns) as policy_arn
+        join aws_iam_policy as p on p.arn = policy_arn
+        cross join jsonb_array_elements(p.policy_std -> 'Statement') as s
+      where
+        p.is_attached
+        and r.arn in (select role_arn from iam_roles)
+      union all
+      select
+        r.arn,
+        s
+      from
+        aws_iam_role as r
+        cross join jsonb_array_elements(r.inline_policies_std) as inline_policy
+        cross join jsonb_array_elements(inline_policy -> 'PolicyDocument' -> 'Statement') as s
+      where
+        r.arn in (select role_arn from iam_roles)
+    ),
+    iam_role_allowed_action as (
+      select
+        arn,
+        translate(action, '*?', '%_') as action_pattern
+      from
+        iam_role_statement,
+        jsonb_array_elements_text(s -> 'Action') as action
+      where
+        s ->> 'Effect' = 'Allow'
+    )
+  EOQ
+}
+
 control "ec2_instance_termination_protection_enabled" {
   title       = "AWS EC2 instances should have termination protection enabled"
   description = "This control checks whether termination protection is enabled for EC2 instances. The control fails if termination protection is not enabled for an EC2 instance."
@@ -1024,22 +1066,14 @@ query "ec2_instance_no_iam_role_with_management_level_access" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['iam:attachgrouppolicy', 'iam:attachrolepolicy', 'iam:attachuserpolicy', 'iam:createpolicy', 'iam:createpolicyversion', 'iam:deleteaccountpasswordpolicy', 'iam:deletegrouppolicy', 'iam:deletepolicy', 'iam:deletepolicyversion', 'iam:deleterolepermissionsboundary', 'iam:deleterolepolicy', 'iam:deleteuserpermissionsboundary', 'iam:deleteuserpolicy', 'iam:detachgrouppolicy', 'iam:detachrolepolicy', 'iam:detachuserpolicy', 'iam:putgrouppolicy', 'iam:putrolepermissionsboundary', 'iam:putrolepolicy', 'iam:putuserpermissionsboundary', 'iam:putuserpolicy', 'iam:setdefaultpolicyversion', 'iam:updateassumerolepolicy']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and (
-          (action in ('iam:attachgrouppolicy', 'iam:attachrolepolicy', 'iam:attachuserpolicy', 'iam:createpolicy', 'iam:createpolicyversion', 'iam:deleteaccountpasswordpolicy', 'iam:deletegrouppolicy', 'iam:deletepolicy', 'iam:deletepolicyversion', 'iam:deleterolepermissionsboundary', 'iam:deleterolepolicy', 'iam:deleteuserpermissionsboundary', 'iam:deleteuserpolicy', 'iam:detachgrouppolicy', 'iam:detachrolepolicy', 'iam:detachuserpolicy', 'iam:putgrouppolicy', 'iam:putrolepermissionsboundary', 'iam:putrolepolicy', 'iam:putuserpermissionsboundary', 'iam:putuserpolicy','iam:setdefaultpolicyversion','iam:updateassumerolerolicy', '*:*')
-          )
-        )
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1072,22 +1106,14 @@ query "ec2_instance_no_iam_role_with_data_destruction_access" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['s3:deletebucket', 'rds:deletedbcluster', 'rds:deletedbinstance', 'rds:deletedbsnapshot', 'rds:deletedbclustersnapshot', 'rds:deleteglobalcluster', 'ec2:deletesnapshot', 'ec2:deletevolume']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and (
-          (action in ('s3:deletebucket', 'rds:deletedbcluster', 'rds:deletedbinstance', 'rds:deleteDBSnapshot', 'rds:deletedbclustersnapshot', 'rds:deleteglobalcluster', 'ec2:deletesnapshot', 'ec2:deletevolume', '*:*')
-          )
-        )
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1120,22 +1146,14 @@ query "ec2_instance_no_iam_with_write_level_access" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['iam:addclientidtoopenidconnectprovider', 'iam:addroletoinstanceprofile', 'iam:addusertogroup', 'iam:changepassword', 'iam:createaccesskey', 'iam:createaccountalias', 'iam:creategroup', 'iam:createinstanceprofile', 'iam:createloginprofile', 'iam:createopenidconnectprovider', 'iam:createrole', 'iam:createsamlprovider', 'iam:createservicelinkedrole', 'iam:createservicespecificcredential', 'iam:createuser', 'iam:createvirtualmfadevice', 'iam:deactivatemfadevice', 'iam:deleteaccesskey', 'iam:deleteaccountalias', 'iam:deletegroup', 'iam:deleteinstanceprofile', 'iam:deleteloginprofile', 'iam:deleteopenidconnectprovider', 'iam:deleterole', 'iam:deletesamlprovider', 'iam:deletesshpublickey', 'iam:deleteservercertificate', 'iam:deleteservicelinkedrole', 'iam:deleteservicespecificcredential', 'iam:deletesigningcertificate', 'iam:deleteuser', 'iam:deletevirtualmfadevice', 'iam:enablemfadevice', 'iam:passrole', 'iam:removeclientidfromopenidconnectprovider', 'iam:removerolefrominstanceprofile', 'iam:removeuserfromgroup', 'iam:resetservicespecificcredential', 'iam:resyncmfadevice', 'iam:setsecuritytokenservicepreferences', 'iam:updateaccesskey', 'iam:updateaccountpasswordpolicy', 'iam:updategroup', 'iam:updateloginprofile', 'iam:updateopenidconnectproviderthumbprint', 'iam:updaterole', 'iam:updateroledescription', 'iam:updatesamlprovider', 'iam:updatesshpublickey', 'iam:updateservercertificate', 'iam:updateservicespecificcredential', 'iam:updatesigningcertificate', 'iam:updateuser', 'iam:uploadsshpublickey', 'iam:uploadservercertificate', 'iam:uploadsigningcertificate']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and (
-          (action in ('iam:addclientidtoopenidconnectprovider','iam:addroletoinstanceprofile','iam:addusertogroup','iam:changepassword','iam:createaccesskey','iam:createaccountalias','iam:creategroup','iam:createinstanceprofile','iam:createloginprofile','iam:createopenidconnectprovider','iam:createrole','iam:createsamlprovider','iam:createservicelinkedrole','iam:createservicespecificcredential','iam:createuser','iam:createvirtualmfadevice','iam:deactivatemfadevice','iam:deleteaccesskey','iam:deleteaccountalias','iam:deletegroup','iam:deleteinstanceprofile','iam:deleteloginprofile','iam:deleteopenidconnectprovider','iam:deleterole','iam:deletesamlprovider','iam:deletesshpublickey','iam:deleteservercertificate','iam:deleteservicelinkedrole','iam:deleteservicespecificcredential','iam:deletesigningcertificate','iam:deleteUser','iam:deletevirtualmfadevice','iam:enablemfadevice','iam:passrole','iam:removeclientidfromopenidconnectprovider','iam:removerolefrominstanceprofile','iam:removeuserfromgroup','iam:resetservicespecificcredential','iam:resyncmfadevice','iam:setsecuritytokenservicepreferences','iam:updateaccesskey','iam:updateaccountpasswordpolicy','iam:updategroup','iam:updateloginprofile','iam:updateopenidconnectproviderthumbprint','iam:updaterole','iam:updateroledescription','iam:updatesamlprovider','iam:updatesshpublicKey','iam:updateservercertificate','iam:updateservicespecificcredential','iam:updatesigningcertificate','iam:updateuser','iam:uploadsshpublicKey','iam:uploadservercertificate','iam:uploadsigningcertificate','*:*')
-          )
-        )
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1168,22 +1186,14 @@ query "ec2_instance_no_iam_role_with_database_management_write_access" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['rds:modifydbcluster', 'rds:modifydbclusterendpoint', 'rds:modifydbinstance', 'rds:modifydbsnapshot', 'rds:modifyglobalcluster', 'dynamodb:updateitem', 'dynamodb:updatetable', 'memorydb:updatecluster', 'neptune-db:resetdatabase', 'neptune-db:writedataviaquery', 'docdb-elastic:updatecluster', 'elasticache:modifycachecluster', 'cassandra:alter', 'cassandra:modify', 'qldb:executestatement', 'qldb:partiqlupdate', 'qldb:sendcommand', 'qldb:updateledger', 'redshift:modifycluster', 'redshift:modifyclustersnapshot', 'redshift:modifyendpointaccess', 'timestream:updatedatabase', 'timestream:updatetable', 'timestream:writerecords']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and (
-          (action in ('rds:modifydbcluster','rds:modifydbclusterendpoint','rds:modifydbinstance','rds:modifydbsnapshot','rds:modifyglobalcluster','dynamodb:updateitem','dynamodb:updatetable','memorydb:updatecluster','neptune-db:resetdatabase','neptune-db:writedataviaquery','docdb-elastic:updatecluster','elasticache:modifycachecluster','cassandra:alter','cassandra:modify','qldb:executestatement','qldb:partiqlupdate','qldb:sendcommand','qldb:updateledger','redshift:modifycluster','redshift:modifyclustersnapshot','redshift:modifyendpointaccess','timestream:updatedatabase','timestream:updatetable','timestream:writerecords','*:*')
-          )
-        )
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1216,22 +1226,14 @@ query "ec2_instance_no_iam_role_with_org_write_access" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['organizations:accepthandshake', 'organizations:attachpolicy', 'organizations:cancelhandshake', 'organizations:createaccount', 'organizations:creategovcloudaccount', 'organizations:createorganization', 'organizations:createorganizationalunit', 'organizations:createpolicy', 'organizations:declinehandshake', 'organizations:deleteorganization', 'organizations:deleteorganizationalunit', 'organizations:deletepolicy', 'organizations:deregisterdelegatedadministrator', 'organizations:detachpolicy', 'organizations:disableawsserviceaccess', 'organizations:disablepolicytype', 'organizations:enableawsserviceaccess', 'organizations:enableallfeatures', 'organizations:enablepolicytype', 'organizations:inviteaccounttoorganization', 'organizations:leaveorganization', 'organizations:moveaccount', 'organizations:registerdelegatedadministrator', 'organizations:removeaccountfromorganization', 'organizations:updateorganizationalunit', 'organizations:updatepolicy']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and (
-          (action in ('organizations:accepthandshake','organizations:attachpolicy','organizations:cancelhandshake','organizations:createaccount','organizations:creategovcloudaccount','organizations:createorganization','organizations:createorganizationalunit','organizations:createpolicy','organizations:declinehandshake','organizations:deleteorganization','organizations:deleteorganizationalunit','organizations:deletepolicy','organizations:deregisterdelegatedadministrator','organizations:detachpolicy','organizations:disableawsserviceaccess','organizations:disablepolicytype','organizations:enableawsserviceaccess','organizations:enableallfeatures','organizations:enablepolicytype','organizations:inviteaccounttoorganization','organizations:Leaveorganization','organizations:moveaccount','organizations:registerdelegatedadministrator','organizations:removeaccountfromorganization','organizations:updateorganizationalunit','organizations:updatepolicy','*:*')
-          )
-        )
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1264,22 +1266,14 @@ query "ec2_instance_no_iam_role_with_privilege_escalation_risk_access" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['iam:createpolicy', 'iam:createpolicyversion', 'iam:setdefaultpolicyversion', 'iam:passrole', 'iam:createaccesskey', 'iam:createloginprofile', 'iam:updateloginprofile', 'iam:attachuserpolicy', 'iam:attachgrouppolicy', 'iam:attachrolepolicy', 'iam:putuserpolicy', 'iam:putgrouppolicy', 'iam:putrolepolicy', 'iam:addusertogroup', 'iam:updateassumerolepolicy']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and (
-          (action in ('iam:createpolicy', 'iam:createpolicyversion', 'iam:SetDefaultpolicyversion', 'iam:passrole', 'iam:createaccessKey', 'iam:createloginprofile', 'iam:updateloginprofile', 'iam:attachuserpolicy', 'iam:attachgrouppolicy', 'iam:attachrolepolicy', 'iam:putuserpolicy', 'iam:putgrouppolicy', 'iam:putrolepolicy', 'iam:addusertogroup', 'iam:updateassumerolepolicy', '*:*')
-          )
-        )
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1312,20 +1306,16 @@ query "ec2_instance_no_iam_role_with_new_group_creation_with_attached_policy_acc
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
         arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
-      where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action = 'iam:creategroup'
-        and action = 'iam:attachgrouppolicy'
+        iam_role_allowed_action
+      group by
+        arn
+      having
+        bool_or('iam:creategroup' like action_pattern)
+        and bool_or('iam:attachgrouppolicy' like action_pattern)
     )
     select
       i.arn as resource,
@@ -1358,20 +1348,16 @@ query "ec2_instance_no_iam_role_with_new_role_creation_with_attached_policy_acce
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
         arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
-      where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action = 'iam:createrole'
-        and action = 'iam:attachrolepolicy'
+        iam_role_allowed_action
+      group by
+        arn
+      having
+        bool_or('iam:createrole' like action_pattern)
+        and bool_or('iam:attachrolepolicy' like action_pattern)
     )
     select
       i.arn as resource,
@@ -1404,20 +1390,16 @@ query "ec2_instance_no_iam_role_with_new_user_creation_with_attached_policy_acce
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
         arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
-      where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action = 'iam:createuser'
-        and action = 'iam:attachuserpolicy'
+        iam_role_allowed_action
+      group by
+        arn
+      having
+        bool_or('iam:createuser' like action_pattern)
+        and bool_or('iam:attachuserpolicy' like action_pattern)
     )
     select
       i.arn as resource,
@@ -1450,21 +1432,14 @@ query "ec2_instance_no_iam_role_with_write_access_to_resource_based_policies" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['ecr:setrepositorypolicy', 'serverlessrepo:putapplicationpolicy', 'backup:putbackupvaultaccesspolicy', 'efs:putfilesystempolicy', 'glacier:setvaultaccesspolicy', 'secretsmanager:putresourcepolicy', 'events:putpermission', 'mediastore:putcontainerpolicy', 'glue:putresourcepolicy', 'ses:putidentitypolicy', 'lambda:addpermission', 'lambda:addlayerversionpermission', 's3:putbucketpolicy', 's3:putbucketacl', 's3:putobject', 's3:putobjectacl', 'kms:creategrant', 'kms:putkeypolicy', 'es:updateelasticsearchdomainconfig', 'sns:addpermission', 'sqs:addpermission']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action in (
-  'ecr:setrepositorypolicy','serverlessrepo:putapplicationpolicy','backup:putbackupvaultaccesspolicy','efs:putfilesystempolicy','glacier:setvaultaccesspolicy','secretsmanager:putresourcepolicy','events:putpermission','mediastore:putcontainerpolicy','glue:putresourcepolicy','ses:putidentitypolicy','lambda:addpermission','lambda:addlayerversionpermission','s3:putbucketpolicy','s3:putbucketacl','s3:putObject','s3:putobjectacl','kms:creategrant','kms:putkeypolicy','es:Updateelasticsearchdomainconfig','sns:addpermission','sqs:addpermission','*:*'
-        )
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1497,21 +1472,14 @@ query "ec2_instance_no_iam_role_attached_with_credentials_exposure_access" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['chime:createapikey', 'codepipeline:pollforjobs', 'cognito-identity:getopenidtoken', 'cognito-identity:getopenidtokenfordeveloperidentity', 'cognito-identity:getcredentialsforidentity', 'connect:getfederationtoken', 'connect:getfederationtokens', 'ec2:getpassworddata', 'ecr:getauthorizationtoken', 'gamelift:requestuploadcredentials', 'iam:createaccesskey', 'iam:createloginprofile', 'iam:createservicespecificcredential', 'iam:resetservicespecificcredential', 'iam:updateaccesskey', 'lightsail:getinstanceaccessdetails', 'lightsail:getrelationaldatabasemasteruserpassword', 'rds-db:connect', 'redshift:getclustercredentials', 'sso:getrolecredentials', 'mediapackage:rotatechannelcredentials', 'mediapackage:rotateingestendpointcredentials', 'sts:assumerole', 'sts:assumerolewithsaml', 'sts:assumerolewithwebidentity', 'sts:getfederationtoken', 'sts:getsessiontoken']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action in (
-          'chime:createapikey', 'codepipeline:pollforjobs', 'cognito-identity:getopenidtoken', 'cognito-identity:getopenidtokenfordeveloperidentity', 'cognito-identity:getcredentialsforidentity', 'connect:getfederationtoken', 'connect:getfederationtokens', 'ec2:getpassworddata', 'ecr:getauthorizationtoken', 'gamelift:requestuploadcredentials', 'iam:createaccesskey', 'iam:createloginprofile', 'iam:createservicespecificcredential', 'iam:resetservicespecificcredential', 'iam:updateaccesskey', 'lightsail:getinstanceaccessdetails', 'lightsail:getrelationaldatabasemasteruserpassword', 'rds-db:connect', 'redshift:getclustercredentials', 'sso:getrolecredentials', 'mediapackage:rotatechannelcredentials', 'mediapackage:rotateingestendpointcredentials', 'sts:assumerole', 'sts:assumerolewithsaml', 'sts:assumerolewithwebidentity', 'sts:getfederationtoken', 'sts:getsessiontoken','*:*'
-        )
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1544,21 +1512,14 @@ query "ec2_instance_no_iam_role_with_alter_critical_s3_permissions_configuration
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['s3:putobjectretention', 's3:putlifecycleconfiguration', 's3:putbucketpolicy', 's3:putbucketversioning']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action in (
-          's3:putobjectretention','s3:putlifecycleconfiguration','s3:putbucketpolicy','s3:putbucketversioning','*:*'
-        )
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1591,19 +1552,14 @@ query "ec2_instance_no_iam_role_with_destruction_kms_access" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['secretsmanager:getsecretvalue', 'kms:decrypt']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action in ('secretsmanager:getsecretvalue', 'kms:decrypt', '*:*')
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1636,19 +1592,14 @@ query "ec2_instance_no_iam_role_with_destruction_rds_access" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['rds-data:executestatement', 'rds-data:batchexecutestatement']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action in ( 'srds-data:ExecuteStatement', 'rds-data:BatchExecuteStatement', '*:*')
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1681,19 +1632,14 @@ query "ec2_instance_no_iam_role_with_cloud_log_tampering_access" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['cloudtrail:deletetrail', 'cloudtrail:puteventselectors', 'cloudtrail:stoplogging', 'ec2:deleteflowlogs', 's3:putbucketlogging', 'logs:deletelogstream', 'logs:deleteloggroup', 'waf:deleteloggingconfiguration', 'waf:putloggingconfiguration']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action in ( 'cloudtrail:deletetrail','cloudtrail:puteventselectors','cloudtrail:stoplogging','ec2:deleteflowlogs','s3:putbucketlogging','logs:deletelogstream','logs:deleteloggroup','waf:deleteloggingconfiguration','waf:putloggingconfiguration','*:*')
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1726,19 +1672,14 @@ query "ec2_instance_no_iam_role_with_write_permission_on_critical_s3_configurati
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['s3:putobjectretention', 's3:putlifecycleconfiguration', 's3:putbucketpolicy', 's3:putbucketversioning']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action in ('s3:putobjectretention','s3:putlifecycleconfiguration','s3:putbucketpolicy','s3:putbucketversioning','*:*')
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1771,19 +1712,14 @@ query "ec2_instance_no_iam_role_with_security_group_write_access" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['rds:createdbsecuritygroup', 'rds:deletedbsecuritygroup', 'rds:revokedbsecuritygroupingress', 'ec2:authorizesecuritygroupegress', 'ec2:authorizesecuritygroupingress', 'ec2:createsecuritygroup', 'ec2:deletesecuritygroup', 'ec2:modifysecuritygrouprules', 'ec2:revokesecuritygroupegress', 'ec2:revokesecuritygroupingress', 'elasticloadbalancing:applysecuritygroupstoloadbalancer', 'elasticloadbalancing:setsecuritygroups', 'redshift:authorizeclustersecuritygroupingress', 'redshift:createclustersecuritygroup', 'redshift:deleteclustersecuritygroup']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action in ( 'rds:createdbsecuritygroup','rds:deletedbsecuritygroup','rds:revokedbsecuritygroupingress','ec2:authorizesecuritygroupegress','ec2:authorizesecuritygroupingress','ec2:createsecuritygroup','ec2:deletesecuritygroup','ec2:modifysecuritygrouprules','ec2:revokesecuritygroupegress','ec2:revokesecuritygroupingress','elasticloadbalancing:applysecuritygroupsToLoadbalancer','elasticloadbalancing:setsecuritygroups','redshift:authorizeclustersecuritygroupingress','redshift:createclustersecuritygroup','redshift:deleteclustersecuritygroup','*:*')
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1816,19 +1752,14 @@ query "ec2_instance_no_iam_role_with_defense_evasion_impact_of_aws_security_serv
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['guardduty:updatedetector', 'guardduty:deletedetector', 'guardduty:deletemembers', 'guardduty:updatefilter', 'guardduty:deletefilter', 'shield:disableapplicationlayerautomaticresponse', 'shield:updateprotectiongroup', 'shield:deletesubscription', 'detective:disassociatemembership', 'detective:deletemembers', 'inspector:disable', 'config:stopconfigurationrecorder', 'config:deleteconfigurationrecorder', 'config:deleteconfigrule', 'config:deleteorganizationconfigrule', 'cloudwatch:disablealarmactions', 'cloudwatch:disableinsightrules']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action in ( 'guardduty:updatedetector','guardduty:deletedetector','guardduty:deletemembers','guardduty:updatefilter','guardduty:deletefilter','shield:disableapplicationlayerautomaticresponse','shield:updateprotectiongroup','shield:deletesubscription','detective:disassociatemembership','detective:deletemembers','inspector:disable','config:stopconfigurationrecorder','config:deleteconfigurationrecorder','config:deleteconfigrule','config:deleteorganizationconfigrule','cloudwatch:disablealarmactions','cloudwatch:disableinsightrules','*:*')
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1861,19 +1792,14 @@ query "ec2_instance_no_iam_role_with_elastic_ip_hijacking_access" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['ec2:disassociateaddress', 'ec2:enableaddresstransfer']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action in ( 'ec2:DisassociateAddress', 'ec2:EnableAddressTransfer', '*:*')
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
@@ -1906,19 +1832,14 @@ query "ec2_instance_no_iam_passrole_and_lambda_invoke_function_access" {
         left join aws_ec2_instance as i on p = i.iam_instance_profile_arn
       where
         i.arn is not null
-    ), iam_role_with_permission as (
+    ), ${local.iam_role_allowed_action_sql}, iam_role_with_permission as (
       select
-        arn
+        distinct arn
       from
-        aws_iam_role,
-        jsonb_array_elements(assume_role_policy_std -> 'Statement') as s,
-        jsonb_array_elements_text(s -> 'Principal' -> 'Service') as service,
-        jsonb_array_elements_text(s -> 'Action') as action
+        iam_role_allowed_action,
+        unnest(array['iam:passrole', 'lambda:createfunction', 'lambda:invokefunction']) as restricted_action
       where
-        arn in (select role_arn from iam_roles)
-        and  s ->> 'Effect' = 'Allow'
-        and service = 'ec2.amazonaws.com'
-        and action in ( 'iam:passrole','lambda:createfunction', 'lambda:invokefunction', '*:*')
+        restricted_action like action_pattern
     )
     select
       i.arn as resource,
