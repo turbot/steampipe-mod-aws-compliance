@@ -96,7 +96,7 @@ benchmark "nist_800_53_rev_5_si_2" {
 }
 
 benchmark "nist_800_53_rev_5_si_2_5" {
-  title       = "SI-2(5) Automatic Software And Firmware Updated"
+  title       = "SI-2(5) Automatic Software And Firmware Updates"
   description = "Install [Assignment: organization-defined security-relevant software and firmware updates] automatically to [Assignment: organization-defined system components]."
   children = [
     control.elastic_beanstalk_enhanced_health_reporting_enabled,
@@ -329,7 +329,7 @@ benchmark "nist_800_53_rev_5_si_4_1" {
 }
 
 benchmark "nist_800_53_rev_5_si_4_2" {
-  title       = "SI-4(2) Automated Tools For Real-Time Analysis"
+  title       = "SI-4(2) Automated Tools And Mechanisms For Real-Time Analysis"
   description = "Implement the following additional monitoring of privileged users: [Assignment: organization-defined additional monitoring]. Employ automated tools and mechanisms to support near real-time analysis of events."
   children = [
     control.cloudtrail_multi_region_trail_enabled,
@@ -346,7 +346,7 @@ benchmark "nist_800_53_rev_5_si_4_2" {
 }
 
 benchmark "nist_800_53_rev_5_si_4_3" {
-  title       = "SI-4(3) Automated Tools And Mechanism Integration"
+  title       = "SI-4(3) Automated Tool And Mechanism Integration"
   description = "Employ automated tools and mechanisms to integrate intrusion detection tools and mechanisms into access control and flow control mechanisms."
   children = [
     control.guardduty_enabled
@@ -508,7 +508,7 @@ benchmark "nist_800_53_rev_5_si_4_25" {
 }
 
 benchmark "nist_800_53_rev_5_si_5" {
-  title       = "Secuity Alerts, Advisories, And Directives (SI-5)"
+  title       = "Security Alerts, Advisories, And Directives (SI-5)"
   description = "a. Receive system security alerts, advisories, and directives from [Assignment: organization-defined external organizations] on an ongoing basis; b. Generate internal security alerts, advisories, and directives as deemed necessary; c. Disseminate security alerts, advisories, and directives to: [Selection (one or more): [Assignment: organization-defined personnel or roles]; [Assignment: organization-defined elements within the organization]; [Assignment: organization-defined external organizations]]; and d. Implement security directives in accordance with established time frames, or notify the issuing organization of the degree of noncompliance."
   children = [
     benchmark.nist_800_53_rev_5_si_5_1,

@@ -214,7 +214,7 @@ benchmark "nist_800_53_rev_5_cp_2_6" {
 }
 
 benchmark "nist_800_53_rev_5_cp_6" {
-  title       = "Alternate Storage Sites (CP-6)"
+  title       = "Alternate Storage Site (CP-6)"
   description = "a. Establish an alternate storage site, including necessary agreements to permit the storage and retrieval of system backup information; and b. Ensure that the alternate storage site provides controls equivalent to that of the primary site."
   children = [
     benchmark.nist_800_53_rev_5_cp_6_1,

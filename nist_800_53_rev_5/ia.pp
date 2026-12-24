@@ -59,7 +59,7 @@ benchmark "nist_800_53_rev_5_ia_2_2" {
 }
 
 benchmark "nist_800_53_rev_5_ia_2_6" {
-  title       = "IA-2(6) Acces To Accounts — Separate Device"
+  title       = "IA-2(6) Access To Accounts — Separate Device"
   description = "Implement multi-factor authentication for [Selection (one or more): local; network; remote] access to [Selection (one or more): privileged accounts; non-privileged accounts] such that: (a) One of the factors is provided by a device separate from the system gaining access; and (b) The device meets [Assignment: organization-defined strength of mechanism requirements]."
   children = [
     benchmark.nist_800_53_rev_5_ia_2_6_a,
@@ -185,7 +185,7 @@ benchmark "nist_800_53_rev_5_ia_4_d" {
 }
 
 benchmark "nist_800_53_rev_5_ia_4_4" {
-  title       = "IA-4(4)"
+  title       = "IA-4(4) Identify User Status"
   description = "Manage individual identifiers by uniquely identifying each individual as [Assignment: organization-defined characteristic identifying individual status]."
   children = [
     control.iam_root_user_no_access_keys
@@ -197,7 +197,7 @@ benchmark "nist_800_53_rev_5_ia_4_4" {
 }
 
 benchmark "nist_800_53_rev_5_ia_4_8" {
-  title       = "IA-4(8)"
+  title       = "IA-4(8) Pairwise Pseudonymous Identifiers"
   description = "Generate pairwise pseudonymous identifiers."
   children = [
     control.iam_root_user_no_access_keys
