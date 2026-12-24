@@ -839,7 +839,7 @@ benchmark "nist_800_53_rev_5_sc_8_3" {
 }
 
 benchmark "nist_800_53_rev_5_sc_8_4" {
-  title       = "SC-8(4) Conceal Or Ramdomize Communications"
+  title       = "SC-8(4) Conceal Or Randomize Communications"
   description = "Implement cryptographic mechanisms to conceal or randomize communication patterns unless otherwise protected by [Assignment: organization-defined alternative physical controls]."
   children = [
     control.apigateway_rest_api_stage_use_ssl_certificate,

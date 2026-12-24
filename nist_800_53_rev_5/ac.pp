@@ -173,7 +173,7 @@ benchmark "nist_800_53_rev_5_ac_2_6" {
 }
 
 benchmark "nist_800_53_rev_5_ac_2_12" {
-  title       = "AC-2(12) Account Monitoring"
+  title       = "AC-2(12) Account Monitoring For Atypical Usage"
   description = "Monitors and reports atypical usage of information system accounts to organization-defined personnel or roles."
   children = [
     benchmark.nist_800_53_rev_5_ac_2_12_a
@@ -912,7 +912,7 @@ benchmark "nist_800_53_rev_5_ac_4" {
 }
 
 benchmark "nist_800_53_rev_5_ac_4_21" {
-  title       = "AC-4(21) Physical Or Logical Separation Of Infomation Flows"
+  title       = "AC-4(21) Physical Or Logical Separation Of Information Flows"
   description = "Separate information flows logically or physically using [Assignment: organization-defined mechanisms and/or techniques] to accomplish [Assignment: organization-defined required separations by types of information]."
   children = [
     control.apigateway_stage_use_waf_web_acl,
@@ -1066,7 +1066,7 @@ benchmark "nist_800_53_rev_5_ac_6" {
 }
 
 benchmark "nist_800_53_rev_5_ac_6_2" {
-  title       = "AC-6(2)"
+  title       = "AC-6(2) Non-Privileged Access For Nonsecurity Functions"
   description = "Require that users of system accounts (or roles) with access to [Assignment: organization-defined security functions or security-relevant information] use non-privileged accounts or roles, when accessing nonsecurity functions."
   children = [
     control.iam_all_policy_no_service_wild_card,
@@ -1080,7 +1080,7 @@ benchmark "nist_800_53_rev_5_ac_6_2" {
 }
 
 benchmark "nist_800_53_rev_5_ac_6_3" {
-  title       = "AC-6(3)"
+  title       = "AC-6(3) Network Access To Privileged Commands"
   description = "Authorize network access to [Assignment: organization-defined privileged commands] only for [Assignment: organization-defined compelling operational needs] and document the rationale for such access in the security plan for the system."
   children = [
     control.iam_group_user_role_no_inline_policies,
@@ -1095,7 +1095,7 @@ benchmark "nist_800_53_rev_5_ac_6_3" {
 }
 
 benchmark "nist_800_53_rev_5_ac_6_9" {
-  title       = "AC-6(9)"
+  title       = "AC-6(9) Log Use Of Privileged Functions"
   description = "Log the execution of privileged functions."
   children = [
     control.cloudtrail_multi_region_trail_enabled,
@@ -1111,7 +1111,7 @@ benchmark "nist_800_53_rev_5_ac_6_9" {
 }
 
 benchmark "nist_800_53_rev_5_ac_6_10" {
-  title       = "AC-6(10)"
+  title       = "AC-6(10) Prohibit Non-Privileged Users From Executing Privileged Functions"
   description = "Prevent non-privileged users from executing privileged functions."
   children = [
     control.iam_all_policy_no_service_wild_card,
@@ -1407,7 +1407,7 @@ benchmark "nist_800_53_rev_5_ac_24" {
 }
 
 benchmark "nist_800_53_rev_5_ac_24_1" {
-  title       = "AC-24(1)"
+  title       = "AC-24(1) Transmit Access Authorization Information"
   description = "Transmit [Assignment: organization-defined access authorization information] using [Assignment: organization-defined controls] to [Assignment: organization-defined systems] that enforce access control decisions."
   children = [
     control.apigateway_rest_api_stage_use_ssl_certificate,

@@ -398,7 +398,7 @@ benchmark "nist_800_53_rev_5_cm_8_b" {
 }
 
 benchmark "nist_800_53_rev_5_cm_8_1" {
-  title       = "CM-8(1) Updates During Installation And Removals"
+  title       = "CM-8(1) Updates During Installation And Removal"
   description = "Update the inventory of system components as part of component installations, removals, and system updates."
   children = [
     control.ec2_instance_ssm_managed,

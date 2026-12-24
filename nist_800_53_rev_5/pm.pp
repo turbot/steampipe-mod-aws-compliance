@@ -14,7 +14,7 @@ benchmark "nist_800_53_rev_5_pm" {
 }
 
 benchmark "nist_800_53_rev_5_pm_11" {
-  title       = "Mission And Business Process Defination (PM-11)"
+  title       = "Mission And Business Process Definition (PM-11)"
   description = "a. Define organizational mission and business processes with consideration for information security and privacy and the resulting risk to organizational operations, organizational assets, individuals, other organizations, and the Nation; and b. Determine information protection and personally identifiable information processing needs arising from the defined mission and business processes; and c. Review and revise the mission and business processes [Assignment: organization-defined frequency]."
   children = [
     benchmark.nist_800_53_rev_5_pm_11_b

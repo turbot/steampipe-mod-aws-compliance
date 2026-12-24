@@ -197,7 +197,7 @@ benchmark "nist_800_53_rev_5_au_3_1" {
 }
 
 benchmark "nist_800_53_rev_5_au_4" {
-  title       = "Audit Log Stprage Capacity (AU-4)"
+  title       = "Audit Log Storage Capacity (AU-4)"
   description = "Allocate audit log storage capacity to accommodate [Assignment: organization-defined audit log retention requirements]."
   children = [
     benchmark.nist_800_53_rev_5_au_4_1
@@ -287,7 +287,7 @@ benchmark "nist_800_53_rev_5_au_6_4" {
 }
 
 benchmark "nist_800_53_rev_5_au_6_5" {
-  title       = "AU-6(5) Central Review And Analysis"
+  title       = "AU-6(5) Integrated Analysis Of Audit Records"
   description = "Integrate analysis of audit records with analysis of [Selection (one or more): vulnerability scanning information; performance data; system monitoring information; [Assignment: organization-defined data/information collected from other sources]] to further enhance the ability to identify inappropriate or unusual activity."
   children = [
     control.cloudtrail_trail_integrated_with_logs,
@@ -300,7 +300,7 @@ benchmark "nist_800_53_rev_5_au_6_5" {
 }
 
 benchmark "nist_800_53_rev_5_au_6_6" {
-  title       = "AU-6(6) Correletion With Physical Monitoring"
+  title       = "AU-6(6) Correlation With Physical Monitoring"
   description = "Correlate information from audit records with information obtained from monitoring physical access to further enhance the ability to identify suspicious, inappropriate, unusual, or malevolent activity."
   children = [
     control.apigateway_stage_logging_enabled,
@@ -321,7 +321,7 @@ benchmark "nist_800_53_rev_5_au_6_6" {
 }
 
 benchmark "nist_800_53_rev_5_au_6_9" {
-  title       = "AU-6(9) Correletion With From Nontechnical Sources"
+  title       = "AU-6(9) Correlation With Information From Nontechnical Sources"
   description = "Correlate information from nontechnical sources with audit record information to enhance organization-wide situational awareness."
   children = [
     control.apigateway_stage_logging_enabled,
@@ -461,7 +461,7 @@ benchmark "nist_800_53_rev_5_au_9_3" {
 }
 
 benchmark "nist_800_53_rev_5_au_9_7" {
-  title       = "AU-9(7) Store On Component With Different Operation Systems"
+  title       = "AU-9(7) Store On Component With Different Operating System"
   description = "Store audit information on a component running a different operating system than the system or component being audited."
   children = [
     control.cloudtrail_trail_integrated_with_logs
@@ -573,7 +573,7 @@ benchmark "nist_800_53_rev_5_au_12_c" {
 }
 
 benchmark "nist_800_53_rev_5_au_12_1" {
-  title       = "AU-12(1) System-Wide And Time-Correlated Audit Trial"
+  title       = "AU-12(1) System-Wide And Time-Correlated Audit Trail"
   description = "Compile audit records from [Assignment: organization-defined system components] into a system-wide (logical or physical) audit trail that is time-correlated to within [Assignment: organization-defined level of tolerance for the relationship between time stamps of individual records in the audit trail]."
   children = [
     control.apigateway_stage_logging_enabled,
